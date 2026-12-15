@@ -1,0 +1,908 @@
+Index: src/schema/appointment.ts
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import mongoose, { Schema, Document } from \"mongoose\";\n\nexport interface IAppointment extends Document {\n  clientId: mongoose.Types.ObjectId;\n  services: {\n    serviceId: mongoose.Types.ObjectId;\n    intensity?: string;\n    service: any; // Will be populated with Service & { price: number }\n  }[];\n  date: Date;\n  startTime: string; // e.g. \"11:00\"\n  endTime: string; // e.g. \"13:30\"\n  status: \"Pending\" | \"Approved\" | \"Cancelled\" | \"Rescheduled\" | \"Completed\";\n  notes?: string;\n  isTemporary: boolean;\n  expiresAt?: Date;\n  employee?: string;\n}\n\nconst AppointmentSchema = new Schema<IAppointment>(\n  {\n    clientId: { type: Schema.Types.ObjectId, ref: \"Client\", required: true },\n    services: [\n      {\n        serviceId: {\n          type: Schema.Types.ObjectId,\n          ref: \"Service\",\n          required: true,\n        },\n        intensity: { type: String, required: false },\n        service: { type: Schema.Types.Mixed, required: true },\n      },\n    ],\n    date: { type: Date, required: true },\n    startTime: { type: String, required: true },\n    endTime: { type: String, required: true },\n    status: {\n      type: String,\n      enum: [\"Pending\", \"Approved\", \"Cancelled\", \"Rescheduled\", \"Completed\"],\n      default: \"Pending\",\n    },\n    notes: { type: String, trim: true, default: \"\" },\n    isTemporary: {\n      type: Boolean,\n      default: false,\n    },\n    employee: { type: Schema.Types.ObjectId, ref: \"Employee\", required: false,default:null, },\n    expiresAt: { type: Date, required: false },\n  },\n  { timestamps: true, collection: \"appointments\" },\n);\n\nAppointmentSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });\nAppointmentSchema.index({ date: 1, startTime: 1, endTime: 1 });\n\nAppointmentSchema.virtual(\"payments\", {\n  ref: \"Payment\",\n  localField: \"_id\",\n  foreignField: \"appointmentId\",\n});\n\nAppointmentSchema.set(\"toJSON\", { virtuals: true });\nAppointmentSchema.set(\"toObject\", { virtuals: true });\n\nexport const AppointmentModel = mongoose.model<IAppointment>(\n  \"Appointment\",\n  AppointmentSchema,\n);\n
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/schema/appointment.ts b/src/schema/appointment.ts
+--- a/src/schema/appointment.ts	(revision 8b1b8ddd88d8b7acb635f728e208e5ac37ce8860)
++++ b/src/schema/appointment.ts	(date 1775963425634)
+@@ -1,68 +1,70 @@
+ import mongoose, { Schema, Document } from "mongoose";
+ 
++// 1. Update the Interface to include "Refunded"
+ export interface IAppointment extends Document {
+-  clientId: mongoose.Types.ObjectId;
+-  services: {
+-    serviceId: mongoose.Types.ObjectId;
+-    intensity?: string;
+-    service: any; // Will be populated with Service & { price: number }
+-  }[];
+-  date: Date;
+-  startTime: string; // e.g. "11:00"
+-  endTime: string; // e.g. "13:30"
+-  status: "Pending" | "Approved" | "Cancelled" | "Rescheduled" | "Completed";
+-  notes?: string;
+-  isTemporary: boolean;
+-  expiresAt?: Date;
+-  employee?: string;
++    clientId: mongoose.Types.ObjectId;
++    services: {
++        serviceId: mongoose.Types.ObjectId;
++        intensity?: string;
++        service: any;
++    }[];
++    date: Date;
++    startTime: string;
++    endTime: string;
++    status: "Pending" | "Approved" | "Cancelled" | "Rescheduled" | "Completed" | "Refunded"; // 👈 Add "Refunded" here
++    notes?: string;
++    isTemporary: boolean;
++    expiresAt?: Date;
++    employee?: string;
+ }
+ 
+ const AppointmentSchema = new Schema<IAppointment>(
+-  {
+-    clientId: { type: Schema.Types.ObjectId, ref: "Client", required: true },
+-    services: [
+-      {
+-        serviceId: {
+-          type: Schema.Types.ObjectId,
+-          ref: "Service",
+-          required: true,
+-        },
+-        intensity: { type: String, required: false },
+-        service: { type: Schema.Types.Mixed, required: true },
+-      },
+-    ],
+-    date: { type: Date, required: true },
+-    startTime: { type: String, required: true },
+-    endTime: { type: String, required: true },
+-    status: {
+-      type: String,
+-      enum: ["Pending", "Approved", "Cancelled", "Rescheduled", "Completed"],
+-      default: "Pending",
+-    },
+-    notes: { type: String, trim: true, default: "" },
+-    isTemporary: {
+-      type: Boolean,
+-      default: false,
+-    },
+-    employee: { type: Schema.Types.ObjectId, ref: "Employee", required: false,default:null, },
+-    expiresAt: { type: Date, required: false },
+-  },
+-  { timestamps: true, collection: "appointments" },
++    {
++        clientId: { type: Schema.Types.ObjectId, ref: "Client", required: true },
++        services: [
++            {
++                serviceId: {
++                    type: Schema.Types.ObjectId,
++                    ref: "Service",
++                    required: true,
++                },
++                intensity: { type: String, required: false },
++                service: { type: Schema.Types.Mixed, required: true },
++            },
++        ],
++        date: { type: Date, required: true },
++        startTime: { type: String, required: true },
++        endTime: { type: String, required: true },
++        status: {
++            type: String,
++            // 2. Update the Mongoose Enum to include "Refunded"
++            enum: ["Pending", "Approved", "Cancelled", "Rescheduled", "Completed", "Refunded"], // 👈 Add "Refunded" here
++            default: "Pending",
++        },
++        notes: { type: String, trim: true, default: "" },
++        isTemporary: {
++            type: Boolean,
++            default: false,
++        },
++        employee: { type: Schema.Types.ObjectId, ref: "Employee", required: false, default: null },
++        expiresAt: { type: Date, required: false },
++    },
++    { timestamps: true, collection: "appointments" },
+ );
+ 
+ AppointmentSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+ AppointmentSchema.index({ date: 1, startTime: 1, endTime: 1 });
+ 
+ AppointmentSchema.virtual("payments", {
+-  ref: "Payment",
+-  localField: "_id",
+-  foreignField: "appointmentId",
++    ref: "Payment",
++    localField: "_id",
++    foreignField: "appointmentId",
+ });
+ 
+ AppointmentSchema.set("toJSON", { virtuals: true });
+ AppointmentSchema.set("toObject", { virtuals: true });
+ 
+ export const AppointmentModel = mongoose.model<IAppointment>(
+-  "Appointment",
+-  AppointmentSchema,
+-);
++    "Appointment",
++    AppointmentSchema,
++);
+\ No newline at end of file
+Index: .idea/workspace.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+><?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project version=\"4\">\n  <component name=\"AutoImportSettings\">\n    <option name=\"autoReloadType\" value=\"SELECTIVE\" />\n  </component>\n  <component name=\"ChangeListManager\">\n    <list default=\"true\" id=\"8f476359-91e6-4b9b-82e7-efe1c1c3c569\" name=\"Changes\" comment=\"fixed employee management, and reschedule function.\">\n      <change beforePath=\"$PROJECT_DIR$/.idea/workspace.xml\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/.idea/workspace.xml\" afterDir=\"false\" />\n      <change beforePath=\"$PROJECT_DIR$/src/controller/appointment.ts\" beforeDir=\"false\" afterPath=\"$PROJECT_DIR$/src/controller/appointment.ts\" afterDir=\"false\" />\n    </list>\n    <option name=\"SHOW_DIALOG\" value=\"false\" />\n    <option name=\"HIGHLIGHT_CONFLICTS\" value=\"true\" />\n    <option name=\"HIGHLIGHT_NON_ACTIVE_CHANGELIST\" value=\"false\" />\n    <option name=\"LAST_RESOLUTION\" value=\"IGNORE\" />\n  </component>\n  <component name=\"FileTemplateManagerImpl\">\n    <option name=\"RECENT_TEMPLATES\">\n      <list>\n        <option value=\"TypeScript File\" />\n      </list>\n    </option>\n  </component>\n  <component name=\"Git.Settings\">\n    <option name=\"RECENT_GIT_ROOT_PATH\" value=\"$PROJECT_DIR$\" />\n  </component>\n  <component name=\"GitHubPullRequestSearchHistory\">{\n  &quot;lastFilter&quot;: {\n    &quot;state&quot;: &quot;OPEN&quot;,\n    &quot;assignee&quot;: &quot;Avellano30&quot;\n  }\n}</component>\n  <component name=\"GithubPullRequestsUISettings\">{\n  &quot;selectedUrlAndAccountId&quot;: {\n    &quot;url&quot;: &quot;https://github.com/Avellano30/spa-management-api.git&quot;,\n    &quot;accountId&quot;: &quot;64a79e2b-d6cd-43bc-a58a-6163080637c3&quot;\n  }\n}</component>\n  <component name=\"ProjectColorInfo\">{\n  &quot;associatedIndex&quot;: 1\n}</component>\n  <component name=\"ProjectId\" id=\"34pKrVguxuTw4T0leTngDPPQdPx\" />\n  <component name=\"ProjectViewState\">\n    <option name=\"hideEmptyMiddlePackages\" value=\"true\" />\n    <option name=\"showLibraryContents\" value=\"true\" />\n  </component>\n  <component name=\"PropertiesComponent\"><![CDATA[{\n  \"keyToString\": {\n    \"JavaScript Debug.localhost:3000.executor\": \"Debug\",\n    \"ModuleVcsDetector.initialDetectionPerformed\": \"true\",\n    \"RunOnceActivity.ShowReadmeOnStart\": \"true\",\n    \"RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252\": \"true\",\n    \"RunOnceActivity.git.unshallow\": \"true\",\n    \"com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultAutoModeForALLUsers.v1\": \"true\",\n    \"com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1\": \"true\",\n    \"git-widget-placeholder\": \"main\",\n    \"junie.onboarding.icon.badge.shown\": \"true\",\n    \"last_opened_file_path\": \"/Users/eliaschan/Workspace/spa-management-api\",\n    \"node.js.detected.package.eslint\": \"true\",\n    \"node.js.detected.package.tslint\": \"true\",\n    \"node.js.selected.package.eslint\": \"(autodetect)\",\n    \"node.js.selected.package.tslint\": \"(autodetect)\",\n    \"nodejs_package_manager_path\": \"npm\",\n    \"npm.dev.executor\": \"Run\",\n    \"settings.editor.selected.configurable\": \"reference.settingsdialog.project.grazie\",\n    \"to.speed.mode.migration.done\": \"true\",\n    \"ts.external.directory.path\": \"/Users/eliaschan/Workspace/spa-management-api/node_modules/typescript/lib\",\n    \"vue.rearranger.settings.migration\": \"true\"\n  }\n}]]></component>\n  <component name=\"RecentsManager\">\n    <key name=\"CopyFile.RECENT_KEYS\">\n      <recent name=\"$PROJECT_DIR$\" />\n    </key>\n    <key name=\"MoveFile.RECENT_KEYS\">\n      <recent name=\"$PROJECT_DIR$\" />\n    </key>\n  </component>\n  <component name=\"RunManager\" selected=\"JavaScript Debug.localhost:3000\">\n    <configuration name=\"localhost:3000\" type=\"JavascriptDebugType\" temporary=\"true\" nameIsGenerated=\"true\" uri=\"http://localhost:3000\">\n      <method v=\"2\" />\n    </configuration>\n    <configuration name=\"dev\" type=\"js.build_tools.npm\" temporary=\"true\" nameIsGenerated=\"true\">\n      <package-json value=\"$PROJECT_DIR$/package.json\" />\n      <command value=\"run\" />\n      <scripts>\n        <script value=\"dev\" />\n      </scripts>\n      <node-interpreter value=\"project\" />\n      <envs />\n      <method v=\"2\" />\n    </configuration>\n    <recent_temporary>\n      <list>\n        <item itemvalue=\"JavaScript Debug.localhost:3000\" />\n        <item itemvalue=\"npm.dev\" />\n      </list>\n    </recent_temporary>\n  </component>\n  <component name=\"SharedIndexes\">\n    <attachedChunks>\n      <set>\n        <option value=\"bundled-js-predefined-d6986cc7102b-3aa1da707db6-JavaScript-WS-252.27397.92\" />\n      </set>\n    </attachedChunks>\n  </component>\n  <component name=\"TaskManager\">\n    <task active=\"true\" id=\"Default\" summary=\"Default task\">\n      <changelist id=\"8f476359-91e6-4b9b-82e7-efe1c1c3c569\" name=\"Changes\" comment=\"\" />\n      <created>1761905271362</created>\n      <option name=\"number\" value=\"Default\" />\n      <option name=\"presentableId\" value=\"Default\" />\n      <updated>1761905271362</updated>\n      <workItem from=\"1761905272521\" duration=\"6425000\" />\n      <workItem from=\"1762144293776\" duration=\"886000\" />\n      <workItem from=\"1762145188980\" duration=\"55000\" />\n      <workItem from=\"1762145257942\" duration=\"9252000\" />\n      <workItem from=\"1762335870843\" duration=\"825000\" />\n      <workItem from=\"1762588067335\" duration=\"4301000\" />\n      <workItem from=\"1762594844859\" duration=\"5191000\" />\n      <workItem from=\"1762673049452\" duration=\"1916000\" />\n      <workItem from=\"1762679732577\" duration=\"602000\" />\n      <workItem from=\"1762927986084\" duration=\"7649000\" />\n      <workItem from=\"1763101135533\" duration=\"1609000\" />\n      <workItem from=\"1763111570368\" duration=\"8000\" />\n      <workItem from=\"1763111612691\" duration=\"261000\" />\n      <workItem from=\"1763112378698\" duration=\"26000\" />\n      <workItem from=\"1763112457168\" duration=\"55000\" />\n      <workItem from=\"1763113386169\" duration=\"3000\" />\n      <workItem from=\"1763152767207\" duration=\"7000\" />\n      <workItem from=\"1763152800006\" duration=\"31000\" />\n      <workItem from=\"1763152909772\" duration=\"372000\" />\n      <workItem from=\"1763153406499\" duration=\"1133000\" />\n      <workItem from=\"1763284917752\" duration=\"7868000\" />\n      <workItem from=\"1763807091830\" duration=\"6682000\" />\n      <workItem from=\"1764108081069\" duration=\"1789000\" />\n      <workItem from=\"1764117489656\" duration=\"2853000\" />\n      <workItem from=\"1764144740986\" duration=\"468000\" />\n      <workItem from=\"1764145223704\" duration=\"1553000\" />\n      <workItem from=\"1764232560452\" duration=\"122000\" />\n      <workItem from=\"1764236411215\" duration=\"26000\" />\n      <workItem from=\"1764236439556\" duration=\"89000\" />\n      <workItem from=\"1764236531127\" duration=\"278000\" />\n      <workItem from=\"1764281477077\" duration=\"39000\" />\n      <workItem from=\"1764281521570\" duration=\"146000\" />\n      <workItem from=\"1764281672126\" duration=\"828000\" />\n      <workItem from=\"1764302831210\" duration=\"109000\" />\n      <workItem from=\"1764314328447\" duration=\"57000\" />\n      <workItem from=\"1764314436909\" duration=\"469000\" />\n      <workItem from=\"1764314912652\" duration=\"1791000\" />\n      <workItem from=\"1764491462321\" duration=\"6464000\" />\n      <workItem from=\"1764507395165\" duration=\"5655000\" />\n      <workItem from=\"1764573112650\" duration=\"1245000\" />\n      <workItem from=\"1764685183762\" duration=\"4584000\" />\n      <workItem from=\"1765326725217\" duration=\"13539000\" />\n      <workItem from=\"1765630071422\" duration=\"10209000\" />\n      <workItem from=\"1765694466103\" duration=\"3154000\" />\n      <workItem from=\"1767263698601\" duration=\"515000\" />\n      <workItem from=\"1769933988775\" duration=\"1969000\" />\n      <workItem from=\"1770938353940\" duration=\"2759000\" />\n      <workItem from=\"1770945492991\" duration=\"3000\" />\n      <workItem from=\"1770964062184\" duration=\"1210000\" />\n      <workItem from=\"1770977161557\" duration=\"605000\" />\n      <workItem from=\"1771572302858\" duration=\"1758000\" />\n      <workItem from=\"1771578878995\" duration=\"2000\" />\n      <workItem from=\"1771932258907\" duration=\"876000\" />\n      <workItem from=\"1772264938856\" duration=\"1171000\" />\n      <workItem from=\"1772433938229\" duration=\"1912000\" />\n      <workItem from=\"1772437736992\" duration=\"1468000\" />\n      <workItem from=\"1773833157825\" duration=\"2809000\" />\n      <workItem from=\"1773839715388\" duration=\"242000\" />\n      <workItem from=\"1773983696096\" duration=\"4148000\" />\n    </task>\n    <task id=\"LOCAL-00001\" summary=\"Remove multer-storage-cloudinary due to conflict\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1762148897413</created>\n      <option name=\"number\" value=\"00001\" />\n      <option name=\"presentableId\" value=\"LOCAL-00001\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1762148897413</updated>\n    </task>\n    <task id=\"LOCAL-00002\" summary=\"Fixed sign-up keys\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1762605022955</created>\n      <option name=\"number\" value=\"00002\" />\n      <option name=\"presentableId\" value=\"LOCAL-00002\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1762605022955</updated>\n    </task>\n    <task id=\"LOCAL-00003\" summary=\"Show payments when retrieving all appointments\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1763031308914</created>\n      <option name=\"number\" value=\"00003\" />\n      <option name=\"presentableId\" value=\"LOCAL-00003\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1763031308914</updated>\n    </task>\n    <task id=\"LOCAL-00004\" summary=\"Adjusted code to avoid double booking per client.\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1763299745251</created>\n      <option name=\"number\" value=\"00004\" />\n      <option name=\"presentableId\" value=\"LOCAL-00004\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1763299745251</updated>\n    </task>\n    <task id=\"LOCAL-00005\" summary=\"Update email sender to get from env\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1765616915473</created>\n      <option name=\"number\" value=\"00005\" />\n      <option name=\"presentableId\" value=\"LOCAL-00005\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1765616915473</updated>\n    </task>\n    <task id=\"LOCAL-00006\" summary=\"Added a new crud operation for updating homepage logo and app details.\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1765626133454</created>\n      <option name=\"number\" value=\"00006\" />\n      <option name=\"presentableId\" value=\"LOCAL-00006\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1765626133454</updated>\n    </task>\n    <task id=\"LOCAL-00007\" summary=\"Remove default values for content in homepage settings\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1765633193256</created>\n      <option name=\"number\" value=\"00007\" />\n      <option name=\"presentableId\" value=\"LOCAL-00007\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1765633193256</updated>\n    </task>\n    <task id=\"LOCAL-00008\" summary=\"Added downpayment in spa settings\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1765635700980</created>\n      <option name=\"number\" value=\"00008\" />\n      <option name=\"presentableId\" value=\"LOCAL-00008\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1765635700980</updated>\n    </task>\n    <task id=\"LOCAL-00009\" summary=\"Support overnight operating hours\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1765879481508</created>\n      <option name=\"number\" value=\"00009\" />\n      <option name=\"presentableId\" value=\"LOCAL-00009\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1765879481508</updated>\n    </task>\n    <task id=\"LOCAL-00010\" summary=\"commented overlapping time.\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1773839140056</created>\n      <option name=\"number\" value=\"00010\" />\n      <option name=\"presentableId\" value=\"LOCAL-00010\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1773839140056</updated>\n    </task>\n    <task id=\"LOCAL-00011\" summary=\"fixed employee management, and reschedule function.\">\n      <option name=\"closed\" value=\"true\" />\n      <created>1773987056135</created>\n      <option name=\"number\" value=\"00011\" />\n      <option name=\"presentableId\" value=\"LOCAL-00011\" />\n      <option name=\"project\" value=\"LOCAL\" />\n      <updated>1773987056135</updated>\n    </task>\n    <option name=\"localTasksCounter\" value=\"12\" />\n    <servers />\n  </component>\n  <component name=\"TypeScriptGeneratedFilesManager\">\n    <option name=\"version\" value=\"3\" />\n  </component>\n  <component name=\"Vcs.Log.Tabs.Properties\">\n    <option name=\"TAB_STATES\">\n      <map>\n        <entry key=\"MAIN\">\n          <value>\n            <State />\n          </value>\n        </entry>\n      </map>\n    </option>\n  </component>\n  <component name=\"VcsManagerConfiguration\">\n    <MESSAGE value=\"Remove multer-storage-cloudinary due to conflict\" />\n    <MESSAGE value=\"Fixed sign-up keys\" />\n    <MESSAGE value=\"Show payments when retrieving all appointments\" />\n    <MESSAGE value=\"Adjusted code to avoid double booking per client.\" />\n    <MESSAGE value=\"Update email sender to get from env\" />\n    <MESSAGE value=\"Added a new crud operation for updating homepage logo and app details.\" />\n    <MESSAGE value=\"Remove default values for content in homepage settings\" />\n    <MESSAGE value=\"Added downpayment in spa settings\" />\n    <MESSAGE value=\"Support overnight operating hours\" />\n    <MESSAGE value=\"commented overlapping time.\" />\n    <MESSAGE value=\"fixed employee management, and reschedule function.\" />\n    <option name=\"LAST_COMMIT_MESSAGE\" value=\"fixed employee management, and reschedule function.\" />\n  </component>\n</project>
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/workspace.xml b/.idea/workspace.xml
+--- a/.idea/workspace.xml	(revision 8b1b8ddd88d8b7acb635f728e208e5ac37ce8860)
++++ b/.idea/workspace.xml	(date 1775963425756)
+@@ -7,6 +7,8 @@
+     <list default="true" id="8f476359-91e6-4b9b-82e7-efe1c1c3c569" name="Changes" comment="fixed employee management, and reschedule function.">
+       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+       <change beforePath="$PROJECT_DIR$/src/controller/appointment.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/controller/appointment.ts" afterDir="false" />
++      <change beforePath="$PROJECT_DIR$/src/router/appointment.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/router/appointment.ts" afterDir="false" />
++      <change beforePath="$PROJECT_DIR$/src/schema/appointment.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/schema/appointment.ts" afterDir="false" />
+     </list>
+     <option name="SHOW_DIALOG" value="false" />
+     <option name="HIGHLIGHT_CONFLICTS" value="true" />
+@@ -43,30 +45,30 @@
+     <option name="hideEmptyMiddlePackages" value="true" />
+     <option name="showLibraryContents" value="true" />
+   </component>
+-  <component name="PropertiesComponent"><![CDATA[{
+-  "keyToString": {
+-    "JavaScript Debug.localhost:3000.executor": "Debug",
+-    "ModuleVcsDetector.initialDetectionPerformed": "true",
+-    "RunOnceActivity.ShowReadmeOnStart": "true",
+-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+-    "RunOnceActivity.git.unshallow": "true",
+-    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultAutoModeForALLUsers.v1": "true",
+-    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
+-    "git-widget-placeholder": "main",
+-    "junie.onboarding.icon.badge.shown": "true",
+-    "last_opened_file_path": "/Users/eliaschan/Workspace/spa-management-api",
+-    "node.js.detected.package.eslint": "true",
+-    "node.js.detected.package.tslint": "true",
+-    "node.js.selected.package.eslint": "(autodetect)",
+-    "node.js.selected.package.tslint": "(autodetect)",
+-    "nodejs_package_manager_path": "npm",
+-    "npm.dev.executor": "Run",
+-    "settings.editor.selected.configurable": "reference.settingsdialog.project.grazie",
+-    "to.speed.mode.migration.done": "true",
+-    "ts.external.directory.path": "/Users/eliaschan/Workspace/spa-management-api/node_modules/typescript/lib",
+-    "vue.rearranger.settings.migration": "true"
++  <component name="PropertiesComponent">{
++  &quot;keyToString&quot;: {
++    &quot;JavaScript Debug.localhost:3000.executor&quot;: &quot;Debug&quot;,
++    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
++    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
++    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
++    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
++    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultAutoModeForALLUsers.v1&quot;: &quot;true&quot;,
++    &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
++    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
++    &quot;junie.onboarding.icon.badge.shown&quot;: &quot;true&quot;,
++    &quot;last_opened_file_path&quot;: &quot;/Users/eliaschan/Workspace/spa-management-api&quot;,
++    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
++    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
++    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
++    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
++    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
++    &quot;npm.dev.executor&quot;: &quot;Run&quot;,
++    &quot;settings.editor.selected.configurable&quot;: &quot;reference.settingsdialog.project.grazie&quot;,
++    &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;,
++    &quot;ts.external.directory.path&quot;: &quot;/Users/eliaschan/Workspace/spa-management-api/node_modules/typescript/lib&quot;,
++    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+   }
+-}]]></component>
++}</component>
+   <component name="RecentsManager">
+     <key name="CopyFile.RECENT_KEYS">
+       <recent name="$PROJECT_DIR$" />
+Index: src/controller/appointment.ts
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import { Request, Response } from \"express\";\nimport { AppointmentModel } from \"../schema/appointment\";\nimport { ClientModel } from \"../schema/client\";\nimport { ServiceModel } from \"../schema/service\";\nimport { SpaSettingsModel } from \"../schema/settings\";\nimport { toHHMM, toMinutes } from \"../helpers/timeUtils\";\nimport { EmployeeModel } from \"../schema/employee\";\nconst TEMP_APPT_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes in milliseconds\n\nexport const createAppointment = async (req: Request, res: Response) => {\n  try {\n    const {\n      clientId,\n      services,\n      date,\n      startTime,\n      notes,\n      isTemporary,\n      employee,\n    } = req.body;\n      console.log(\"createAppointment called\", { clientId, date, startTime, isTemporary });\n      // Check if client already has 2 or more Pending appointments\n    const pendingCount = await AppointmentModel.countDocuments({\n      clientId,\n      status: \"Pending\",\n        isTemporary: { $ne: true },\n    });\n    if (pendingCount >= 2) {\n      return res.status(400).json({\n        message:\n          \"You can only have up to 2 pending appointments at a time. Please wait for your current pending appointments to be processed before booking another.\",\n      });\n    }\n\n    if (\n      !clientId ||\n      !services ||\n      !Array.isArray(services) ||\n      services.length === 0 ||\n      !date ||\n      !startTime\n    )\n      return res.status(400).json({ message: \"Missing required fields\" });\n\n    const client = await ClientModel.findById(clientId);\n    if (!client) return res.status(404).json({ message: \"Client not found\" });\n\n    if ([\"banned\", \"inactive\"].includes(client.status))\n      return res.status(403).json({\n        message:\n          client.status === \"banned\"\n            ? \"Account is banned and cannot book appointments.\"\n            : \"Account is inactive. Please contact support.\",\n      });\n\n    // Fetch and validate all services\n    const validatedServices = [];\n    let totalDuration = 0;\n\n    for (const serviceItem of services) {\n      const { serviceId, intensity } = serviceItem;\n      if (!serviceId)\n        return res\n          .status(400)\n          .json({ message: \"Service ID is required for each service\" });\n\n      const service = await ServiceModel.findById(serviceId);\n      if (!service || service.status !== \"available\")\n        return res\n          .status(400)\n          .json({ message: `Service ${serviceId} unavailable` });\n\n      validatedServices.push({\n        serviceId,\n        intensity: intensity || service.intensity, // Use provided intensity or default from service\n        service: { ...service.toObject(), price: service.price },\n      });\n\n      totalDuration += service.duration;\n    }\n\n    const settings = await SpaSettingsModel.findOne();\n    if (!settings)\n      return res.status(500).json({ message: \"Settings not configured\" });\n\n    if (date < new Date().toISOString().split(\"T\")[0])\n      return res\n        .status(400)\n        .json({ message: \"Cannot book an appointment in the past\" });\n\n    // Compute time bounds using total duration\n    const startMin = toMinutes(startTime);\n    const endMin = startMin + totalDuration;\n    const openMin = toMinutes(settings.openingTime);\n    const closeMin = toMinutes(settings.closingTime);\n\n    let isValid;\n\n    if (closeMin > openMin) {\n      // Normal hours (example: 9 AM - 6 PM)\n      isValid = startMin >= openMin && endMin <= closeMin;\n    } else {\n      // Overnight hours (example: 2 PM - 3 AM)\n      isValid = startMin >= openMin || endMin <= closeMin;\n    }\n\n    if (!isValid) {\n      return res.status(400).json({\n        message: \"Outside operating hours\",\n        startMin,\n        endMin,\n        openMin,\n        closeMin,\n      });\n    }\n\n    const endTime = toHHMM(endMin);\n\n    // Count overlapping appointments for room availability\n      const existingAppointments = await AppointmentModel.countDocuments({\n          date,\n          status: { $in: [\"Approved\", \"Rescheduled\", \"Pending\"] }, // \uD83D\uDC48 add \"Pending\"\n          isTemporary: { $ne: true },\n          startTime: { $lt: endTime },\n          endTime: { $gt: startTime },\n      });\n\n    if (existingAppointments >= settings.totalRooms)\n      return res\n        .status(400)\n        .json({ message: \"All rooms are booked for this time slot\" });\n\n    // const clientOverlap = await AppointmentModel.countDocuments({\n    //   clientId,\n    //   date,\n    //   status: { $in: [\"Approved\", \"Rescheduled\", \"Pending\"] },\n    //   startTime: { $lt: endTime },\n    //   endTime: { $gt: startTime },\n    // });\n    //\n    // if (clientOverlap > 0) {\n    //   return res.status(400).json({\n    //     message:\n    //       \"Client already has an approved/rescheduled appointment overlapping this time\",\n    //   });\n    // }\n\n    const appointmentData: any = {\n      clientId,\n      services: validatedServices,\n      date,\n      startTime,\n      endTime,\n      notes,\n      status: \"Pending\",\n      isTemporary,\n      employee,\n    };\n\n    // If temporary, set expiresAt for TTL cleanup\n    if (isTemporary) {\n      appointmentData.expiresAt = new Date(Date.now() + TEMP_APPT_LIFETIME_MS);\n    }\n\n    const appointment = await AppointmentModel.create(appointmentData);\n\n    res.status(201).json(appointment);\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const updateAppointment = async (req: Request, res: Response) => {\n  try {\n    const { id } = req.params;\n    const updates = req.body;\n\n    if (updates.isTemporary === false) {\n      updates.$unset = { expiresAt: \"\" };\n    }\n\n    const updated = await AppointmentModel.findByIdAndUpdate(id, updates, {\n      new: true,\n    });\n    if (!updated)\n      return res.status(404).json({ message: \"Appointment not found\" });\n\n    res\n      .status(200)\n      .json({ message: \"Appointment updated\", appointment: updated });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const approveAppointment = async (req: Request, res: Response) => {\n  try {\n    const { id } = req.params;\n    const appointment = await AppointmentModel.findById(id);\n    if (!appointment)\n      return res.status(404).json({ message: \"Appointment not found\" });\n\n    appointment.status = \"Approved\";\n    appointment.isTemporary = false; // mark as final\n    appointment.expiresAt = undefined; // prevent TTL deletion\n    await appointment.save();\n\n    res.status(200).json({ message: \"Appointment approved\", appointment });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const cancelAppointment = async (req: Request, res: Response) => {\n  try {\n    const { id } = req.params;\n    const { notes } = req.body;\n\n    if (!notes || notes.trim() === \"\") {\n      return res\n        .status(400)\n        .json({ message: \"Cancellation notes are required.\" });\n    }\n\n    const appointment =\n      await AppointmentModel.findById(id).populate(\"payments\");\n    if (!appointment)\n      return res.status(404).json({ message: \"Appointment not found\" });\n\n    appointment.status = \"Cancelled\";\n    appointment.notes = notes;\n    await appointment.save();\n\n    res.status(200).json({ message: \"Appointment cancelled\", appointment });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const rescheduleAppointment = async (req: Request, res: Response) => {\n  try {\n    const { id } = req.params;\n    const { date, startTime, notes } = req.body;\n\n    if (!date || !startTime)\n      return res\n        .status(400)\n        .json({ message: \"Date and start time are required\" });\n\n    const appointment = await AppointmentModel.findById(id);\n    if (!appointment)\n      return res.status(404).json({ message: \"Appointment not found\" });\n\n    // Calculate total duration from all services\n    let totalDuration = 0;\n    for (const serviceItem of appointment.services) {\n      const service = await ServiceModel.findById(serviceItem.serviceId);\n      if (!service)\n        return res\n          .status(400)\n          .json({ message: `Service ${serviceItem.serviceId} not found` });\n      totalDuration += service.duration;\n    }\n\n    const settings = await SpaSettingsModel.findOne();\n    if (!settings)\n      return res.status(500).json({ message: \"Settings not configured\" });\n\n    if (date < new Date().toISOString().split(\"T\")[0])\n      return res\n        .status(400)\n        .json({ message: \"Cannot reschedule to a past date\" });\n\n      // \uD83D\uDC47 Add this - check if employee works on the new date\n      if (appointment.employee) {\n          const employee = await EmployeeModel.findById(appointment.employee);\n          if (employee) {\n              const dayOfWeek = new Date(date).toLocaleDateString(\"en-US\", { weekday: \"long\" }).toLowerCase();\n              const worksOnDay = employee.schedule?.some((d: string) =>\n                  d.toLowerCase() === dayOfWeek\n              );\n              if (!worksOnDay) {\n                  return res.status(400).json({\n                      message: `Your assigned therapist ${employee.name} does not work on ${dayOfWeek.charAt(0).toUpperCase() + dayOfWeek.slice(1)}. Please choose a different date.`,\n                  });\n              }\n          }\n      }\n\n    const startMin = toMinutes(startTime);\n    const endMin = startMin + totalDuration;\n    const openMin = toMinutes(settings.openingTime);\n    const closeMin = toMinutes(settings.closingTime);\n\n      let isValid;\n\n      if (closeMin > openMin) {\n          isValid = startMin >= openMin && endMin <= closeMin;\n      } else {\n          isValid = startMin >= openMin || endMin <= closeMin;\n      }\n\n      if (!isValid) {\n          return res.status(400).json({ message: \"Outside operating hours\" });\n      }\n\n    const endTime = toHHMM(endMin);\n\n    const overlapCount = await AppointmentModel.countDocuments({\n      date,\n      status: { $in: [\"Approved\", \"Rescheduled\"] },\n      _id: { $ne: id },\n      startTime: { $lt: endTime },\n      endTime: { $gt: startTime },\n    });\n\n    if (overlapCount >= settings.totalRooms)\n      return res\n        .status(400)\n        .json({ message: \"All rooms booked for that slot\" });\n\n    // const clientOverlap = await AppointmentModel.countDocuments({\n    //   clientId: appointment.clientId,\n    //   date,\n    //   status: { $in: [\"Approved\", \"Rescheduled\", \"Pending\"] },\n    //   _id: { $ne: id },\n    //   startTime: { $lt: endTime },\n    //   endTime: { $gt: startTime },\n    // });\n    //\n    // if (clientOverlap > 0) {\n    //   return res.status(400).json({\n    //     message:\n    //       \"Client already has an approved/rescheduled appointment overlapping the requested time\",\n    //   });\n    // }\n\n    if (notes) appointment.notes = notes;\n    appointment.date = date;\n    appointment.startTime = startTime;\n    appointment.endTime = endTime;\n    appointment.status = \"Rescheduled\";\n    await appointment.save();\n\n    res\n      .status(200)\n      .json({ message: \"Appointment rescheduled successfully\", appointment });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const completeAppointment = async (req: Request, res: Response) => {\n  try {\n    const { id } = req.params;\n    const appointment = await AppointmentModel.findById(id);\n    if (!appointment)\n      return res.status(404).json({ message: \"Appointment not found\" });\n\n\n    if (![\"Approved\", \"Rescheduled\"].includes(appointment.status))\n      return res\n        .status(400)\n        .json({ message: \"Only approved appointments can be completed\" });\n\n    appointment.status = \"Completed\";\n    await appointment.save();\n\n    res\n      .status(200)\n      .json({ message: \"Appointment marked as completed\", appointment });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const getAppointments = async (req: Request, res: Response) => {\n  try {\n    const { status, date, clientId } = req.query;\n    const filter: Record<string, any> = { isTemporary: false };\n\n    if (status) filter.status = status;\n    if (date) filter.date = new Date(date as string);\n    if (clientId) filter.clientId = clientId;\n\n    const appointments = await AppointmentModel.find(filter)\n      .populate(\"clientId\", \"firstname lastname email phone\")\n      .populate({\n        path: \"services.serviceId\",\n        model: \"Service\",\n        select: \"name description price duration category imageUrl\",\n      })\n      .populate({\n        path: \"employee\",\n        model: \"Employee\",\n        select: \"name imageUrl imagePublicId status schedule\",\n      })\n      .populate(\"payments\")\n      .sort({ createdAt: -1 });\n\n    res.status(200).json({ count: appointments.length, appointments });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const getAppointmentById = async (req: Request, res: Response) => {\n  try {\n    const { id } = req.params;\n    const appointment = await AppointmentModel.findById(id)\n      .populate(\"clientId\", \"firstname lastname email phone\")\n      .populate({\n        path: \"services.serviceId\",\n        model: \"Service\",\n        select: \"name description price duration category imageUrl\",\n      })\n      .populate({\n        path: \"employee\",\n        model: \"Employee\",\n        select: \"name imageUrl imagePublicId status schedule\",\n      });\n\n    if (!appointment)\n      return res.status(404).json({ message: \"Appointment not found\" });\n\n    res.status(200).json({ appointment });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const getClientAppointments = async (req: Request, res: Response) => {\n  try {\n    const { clientId } = req.params;\n    const appointments = await AppointmentModel.find({\n      clientId,\n      isTemporary: false,\n    })\n      .populate({\n        path: \"services.serviceId\",\n        model: \"Service\",\n        select: \"name description price duration category imageUrl\",\n      })\n      .populate({\n        path: \"employee\",\n        model: \"Employee\",\n        select: \"name imageUrl imagePublicId status schedule\",\n      })\n      .populate(\"payments\")\n      .sort({ date: -1 });\n\n    if (!appointments.length)\n      return res\n        .status(404)\n        .json({ message: \"No appointments found for this client\" });\n\n    res.status(200).json({ count: appointments.length, appointments });\n  } catch (error: any) {\n    res.status(500).json({ message: error.message });\n  }\n};\n\nexport const deleteTemporaryAppointment = async (\n  req: Request,\n  res: Response,\n) => {\n  try {\n    const { id } = req.params;\n    await AppointmentModel.findOneAndDelete({ _id: id, isTemporary: true });\n    res.json({ message: \"Temporary appointment deleted\" });\n  } catch (err: any) {\n    res.status(500).json({ message: err.message });\n  }\n};\n
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/controller/appointment.ts b/src/controller/appointment.ts
+--- a/src/controller/appointment.ts	(revision 8b1b8ddd88d8b7acb635f728e208e5ac37ce8860)
++++ b/src/controller/appointment.ts	(date 1775963390981)
+@@ -5,470 +5,247 @@
+ import { SpaSettingsModel } from "../schema/settings";
+ import { toHHMM, toMinutes } from "../helpers/timeUtils";
+ import { EmployeeModel } from "../schema/employee";
+-const TEMP_APPT_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes in milliseconds
++import { PaymentModel } from "../schema/payment";
++import axios from "axios";
++
++const TEMP_APPT_LIFETIME_MS = 10 * 60 * 1000;
+ 
+ export const createAppointment = async (req: Request, res: Response) => {
+-  try {
+-    const {
+-      clientId,
+-      services,
+-      date,
+-      startTime,
+-      notes,
+-      isTemporary,
+-      employee,
+-    } = req.body;
+-      console.log("createAppointment called", { clientId, date, startTime, isTemporary });
+-      // Check if client already has 2 or more Pending appointments
+-    const pendingCount = await AppointmentModel.countDocuments({
+-      clientId,
+-      status: "Pending",
+-        isTemporary: { $ne: true },
+-    });
+-    if (pendingCount >= 2) {
+-      return res.status(400).json({
+-        message:
+-          "You can only have up to 2 pending appointments at a time. Please wait for your current pending appointments to be processed before booking another.",
+-      });
+-    }
++    try {
++        const { clientId, services, date, startTime, notes, isTemporary, employee } = req.body;
++
++        const pendingCount = await AppointmentModel.countDocuments({
++            clientId,
++            status: "Pending",
++            isTemporary: { $ne: true },
++        });
++
++        if (pendingCount >= 2) {
++            return res.status(400).json({
++                message: "You can only have up to 2 pending appointments at a time.",
++            });
++        }
+ 
+-    if (
+-      !clientId ||
+-      !services ||
+-      !Array.isArray(services) ||
+-      services.length === 0 ||
+-      !date ||
+-      !startTime
+-    )
+-      return res.status(400).json({ message: "Missing required fields" });
++        if (!clientId || !services || !Array.isArray(services) || services.length === 0 || !date || !startTime)
++            return res.status(400).json({ message: "Missing required fields" });
+ 
+-    const client = await ClientModel.findById(clientId);
+-    if (!client) return res.status(404).json({ message: "Client not found" });
++        const client = await ClientModel.findById(clientId);
++        if (!client) return res.status(404).json({ message: "Client not found" });
+ 
+-    if (["banned", "inactive"].includes(client.status))
+-      return res.status(403).json({
+-        message:
+-          client.status === "banned"
+-            ? "Account is banned and cannot book appointments."
+-            : "Account is inactive. Please contact support.",
+-      });
+-
+-    // Fetch and validate all services
+-    const validatedServices = [];
+-    let totalDuration = 0;
++        const validatedServices = [];
++        let totalDuration = 0;
+ 
+-    for (const serviceItem of services) {
+-      const { serviceId, intensity } = serviceItem;
+-      if (!serviceId)
+-        return res
+-          .status(400)
+-          .json({ message: "Service ID is required for each service" });
+-
+-      const service = await ServiceModel.findById(serviceId);
+-      if (!service || service.status !== "available")
+-        return res
+-          .status(400)
+-          .json({ message: `Service ${serviceId} unavailable` });
++        for (const serviceItem of services) {
++            const service = await ServiceModel.findById(serviceItem.serviceId);
++            if (!service || service.status !== "available") return res.status(400).json({ message: "Service unavailable" });
+ 
+-      validatedServices.push({
+-        serviceId,
+-        intensity: intensity || service.intensity, // Use provided intensity or default from service
+-        service: { ...service.toObject(), price: service.price },
+-      });
+-
+-      totalDuration += service.duration;
+-    }
++            validatedServices.push({
++                serviceId: serviceItem.serviceId,
++                intensity: serviceItem.intensity || service.intensity,
++                service: { ...service.toObject(), price: service.price },
++            });
++            totalDuration += service.duration;
++        }
+ 
+-    const settings = await SpaSettingsModel.findOne();
+-    if (!settings)
+-      return res.status(500).json({ message: "Settings not configured" });
++        const settings = await SpaSettingsModel.findOne();
++        if (!settings) return res.status(500).json({ message: "Settings not configured" });
+ 
+-    if (date < new Date().toISOString().split("T")[0])
+-      return res
+-        .status(400)
+-        .json({ message: "Cannot book an appointment in the past" });
+-
+-    // Compute time bounds using total duration
+-    const startMin = toMinutes(startTime);
+-    const endMin = startMin + totalDuration;
+-    const openMin = toMinutes(settings.openingTime);
+-    const closeMin = toMinutes(settings.closingTime);
+-
+-    let isValid;
+-
+-    if (closeMin > openMin) {
+-      // Normal hours (example: 9 AM - 6 PM)
+-      isValid = startMin >= openMin && endMin <= closeMin;
+-    } else {
+-      // Overnight hours (example: 2 PM - 3 AM)
+-      isValid = startMin >= openMin || endMin <= closeMin;
+-    }
+-
+-    if (!isValid) {
+-      return res.status(400).json({
+-        message: "Outside operating hours",
+-        startMin,
+-        endMin,
+-        openMin,
+-        closeMin,
+-      });
+-    }
+-
+-    const endTime = toHHMM(endMin);
++        const startMin = toMinutes(startTime);
++        const endMin = startMin + totalDuration;
++        const endTime = toHHMM(endMin);
+ 
+-    // Count overlapping appointments for room availability
+-      const existingAppointments = await AppointmentModel.countDocuments({
+-          date,
+-          status: { $in: ["Approved", "Rescheduled", "Pending"] }, // 👈 add "Pending"
+-          isTemporary: { $ne: true },
+-          startTime: { $lt: endTime },
+-          endTime: { $gt: startTime },
+-      });
+-
+-    if (existingAppointments >= settings.totalRooms)
+-      return res
+-        .status(400)
+-        .json({ message: "All rooms are booked for this time slot" });
+-
+-    // const clientOverlap = await AppointmentModel.countDocuments({
+-    //   clientId,
+-    //   date,
+-    //   status: { $in: ["Approved", "Rescheduled", "Pending"] },
+-    //   startTime: { $lt: endTime },
+-    //   endTime: { $gt: startTime },
+-    // });
+-    //
+-    // if (clientOverlap > 0) {
+-    //   return res.status(400).json({
+-    //     message:
+-    //       "Client already has an approved/rescheduled appointment overlapping this time",
+-    //   });
+-    // }
+-
+-    const appointmentData: any = {
+-      clientId,
+-      services: validatedServices,
+-      date,
+-      startTime,
+-      endTime,
+-      notes,
+-      status: "Pending",
+-      isTemporary,
+-      employee,
+-    };
++        const appointmentData: any = {
++            clientId,
++            services: validatedServices,
++            date,
++            startTime,
++            endTime,
++            notes,
++            status: "Pending",
++            isTemporary,
++            employee,
++        };
+ 
+-    // If temporary, set expiresAt for TTL cleanup
+-    if (isTemporary) {
+-      appointmentData.expiresAt = new Date(Date.now() + TEMP_APPT_LIFETIME_MS);
+-    }
++        if (isTemporary) appointmentData.expiresAt = new Date(Date.now() + TEMP_APPT_LIFETIME_MS);
+ 
+-    const appointment = await AppointmentModel.create(appointmentData);
+-
+-    res.status(201).json(appointment);
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++        const appointment = await AppointmentModel.create(appointmentData);
++        res.status(201).json(appointment);
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const updateAppointment = async (req: Request, res: Response) => {
+-  try {
+-    const { id } = req.params;
+-    const updates = req.body;
+-
+-    if (updates.isTemporary === false) {
+-      updates.$unset = { expiresAt: "" };
+-    }
++    try {
++        const { id } = req.params;
++        const updates = req.body;
++        if (updates.isTemporary === false) updates.$unset = { expiresAt: "" };
+ 
+-    const updated = await AppointmentModel.findByIdAndUpdate(id, updates, {
+-      new: true,
+-    });
+-    if (!updated)
+-      return res.status(404).json({ message: "Appointment not found" });
+-
+-    res
+-      .status(200)
+-      .json({ message: "Appointment updated", appointment: updated });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++        const updated = await AppointmentModel.findByIdAndUpdate(id, updates, { new: true });
++        res.status(200).json({ message: "Appointment updated", appointment: updated });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const approveAppointment = async (req: Request, res: Response) => {
+-  try {
+-    const { id } = req.params;
+-    const appointment = await AppointmentModel.findById(id);
+-    if (!appointment)
+-      return res.status(404).json({ message: "Appointment not found" });
++    try {
++        const { id } = req.params;
++        const appointment = await AppointmentModel.findById(id);
++        if (!appointment) return res.status(404).json({ message: "Appointment not found" });
+ 
+-    appointment.status = "Approved";
+-    appointment.isTemporary = false; // mark as final
+-    appointment.expiresAt = undefined; // prevent TTL deletion
+-    await appointment.save();
++        appointment.status = "Approved";
++        appointment.isTemporary = false;
++        appointment.expiresAt = undefined;
++        await appointment.save();
+ 
+-    res.status(200).json({ message: "Appointment approved", appointment });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++        res.status(200).json({ message: "Appointment approved", appointment });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const cancelAppointment = async (req: Request, res: Response) => {
+-  try {
+-    const { id } = req.params;
+-    const { notes } = req.body;
++    try {
++        const { id } = req.params;
++        const { notes, isAdmin } = req.body;
+ 
+-    if (!notes || notes.trim() === "") {
+-      return res
+-        .status(400)
+-        .json({ message: "Cancellation notes are required." });
+-    }
++        if (!notes || notes.trim() === "") return res.status(400).json({ message: "Notes required" });
++
++        const appointment = await AppointmentModel.findById(id).populate("payments");
++        if (!appointment) return res.status(404).json({ message: "Appointment not found" });
++
++        if (isAdmin === true) {
++            const payment = (appointment as any).payments?.find((p: any) => p.status === "Completed" || p.status === "paid");
++            if (payment) {
++                const total = appointment.services.reduce((acc, curr) => acc + (curr.service.price || 0), 0);
++                const refundRes = await axios.post('https://api.paymongo.com/v1/refunds', {
++                    data: { attributes: { amount: total * 100, payment_id: payment.transactionId || payment.paymentId, reason: 'others' } }
++                }, {
++                    headers: { Authorization: `Basic ${Buffer.from(process.env.PAYMONGO_SECRET_KEY + ':').toString('base64')}` }
++                });
+ 
+-    const appointment =
+-      await AppointmentModel.findById(id).populate("payments");
+-    if (!appointment)
+-      return res.status(404).json({ message: "Appointment not found" });
++                const refundRecord = await PaymentModel.create({
++                    appointmentId: id, amount: -total, method: "Online", type: "Refund", status: "Completed", transactionId: refundRes.data.data.id
++                });
+ 
+-    appointment.status = "Cancelled";
+-    appointment.notes = notes;
+-    await appointment.save();
+-
+-    res.status(200).json({ message: "Appointment cancelled", appointment });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++                await AppointmentModel.findByIdAndUpdate(id, { $push: { payments: refundRecord._id } });
++                appointment.status = "Refunded";
++            }
++        } else {
++            appointment.status = "Cancelled";
++        }
++
++        appointment.notes = notes;
++        await appointment.save();
++        res.status(200).json({ message: "Cancelled", appointment });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const rescheduleAppointment = async (req: Request, res: Response) => {
+-  try {
+-    const { id } = req.params;
+-    const { date, startTime, notes } = req.body;
++    try {
++        const { id } = req.params;
++        const { date, startTime, notes } = req.body;
+ 
+-    if (!date || !startTime)
+-      return res
+-        .status(400)
+-        .json({ message: "Date and start time are required" });
+-
+-    const appointment = await AppointmentModel.findById(id);
+-    if (!appointment)
+-      return res.status(404).json({ message: "Appointment not found" });
++        const appointment = await AppointmentModel.findById(id);
++        if (!appointment) return res.status(404).json({ message: "Appointment not found" });
+ 
+-    // Calculate total duration from all services
+-    let totalDuration = 0;
+-    for (const serviceItem of appointment.services) {
+-      const service = await ServiceModel.findById(serviceItem.serviceId);
+-      if (!service)
+-        return res
+-          .status(400)
+-          .json({ message: `Service ${serviceItem.serviceId} not found` });
+-      totalDuration += service.duration;
+-    }
+-
+-    const settings = await SpaSettingsModel.findOne();
+-    if (!settings)
+-      return res.status(500).json({ message: "Settings not configured" });
+-
+-    if (date < new Date().toISOString().split("T")[0])
+-      return res
+-        .status(400)
+-        .json({ message: "Cannot reschedule to a past date" });
+-
+-      // 👇 Add this - check if employee works on the new date
+-      if (appointment.employee) {
+-          const employee = await EmployeeModel.findById(appointment.employee);
+-          if (employee) {
+-              const dayOfWeek = new Date(date).toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
+-              const worksOnDay = employee.schedule?.some((d: string) =>
+-                  d.toLowerCase() === dayOfWeek
+-              );
+-              if (!worksOnDay) {
+-                  return res.status(400).json({
+-                      message: `Your assigned therapist ${employee.name} does not work on ${dayOfWeek.charAt(0).toUpperCase() + dayOfWeek.slice(1)}. Please choose a different date.`,
+-                  });
+-              }
+-          }
+-      }
++        let totalDuration = 0;
++        for (const item of appointment.services) {
++            const s = await ServiceModel.findById(item.serviceId);
++            if (s) totalDuration += s.duration;
++        }
+ 
+-    const startMin = toMinutes(startTime);
+-    const endMin = startMin + totalDuration;
+-    const openMin = toMinutes(settings.openingTime);
+-    const closeMin = toMinutes(settings.closingTime);
+-
+-      let isValid;
+-
+-      if (closeMin > openMin) {
+-          isValid = startMin >= openMin && endMin <= closeMin;
+-      } else {
+-          isValid = startMin >= openMin || endMin <= closeMin;
+-      }
+-
+-      if (!isValid) {
+-          return res.status(400).json({ message: "Outside operating hours" });
+-      }
++        const startMin = toMinutes(startTime);
++        const endTime = toHHMM(startMin + totalDuration);
+ 
+-    const endTime = toHHMM(endMin);
+-
+-    const overlapCount = await AppointmentModel.countDocuments({
+-      date,
+-      status: { $in: ["Approved", "Rescheduled"] },
+-      _id: { $ne: id },
+-      startTime: { $lt: endTime },
+-      endTime: { $gt: startTime },
+-    });
+-
+-    if (overlapCount >= settings.totalRooms)
+-      return res
+-        .status(400)
+-        .json({ message: "All rooms booked for that slot" });
+-
+-    // const clientOverlap = await AppointmentModel.countDocuments({
+-    //   clientId: appointment.clientId,
+-    //   date,
+-    //   status: { $in: ["Approved", "Rescheduled", "Pending"] },
+-    //   _id: { $ne: id },
+-    //   startTime: { $lt: endTime },
+-    //   endTime: { $gt: startTime },
+-    // });
+-    //
+-    // if (clientOverlap > 0) {
+-    //   return res.status(400).json({
+-    //     message:
+-    //       "Client already has an approved/rescheduled appointment overlapping the requested time",
+-    //   });
+-    // }
+-
+-    if (notes) appointment.notes = notes;
+-    appointment.date = date;
+-    appointment.startTime = startTime;
+-    appointment.endTime = endTime;
+-    appointment.status = "Rescheduled";
+-    await appointment.save();
+-
+-    res
+-      .status(200)
+-      .json({ message: "Appointment rescheduled successfully", appointment });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++        appointment.date = date;
++        appointment.startTime = startTime;
++        appointment.endTime = endTime;
++        if (notes) appointment.notes = notes;
++        appointment.status = "Rescheduled";
++
++        await appointment.save();
++        res.status(200).json({ message: "Rescheduled", appointment });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
++export const refundAppointment = async (req: Request, res: Response) => {
++    try {
++        const { id } = req.params;
++        const appointment = await AppointmentModel.findById(id).populate("payments");
++        const payment = (appointment as any).payments?.find((p: any) => p.status === "Completed" || p.status === "paid");
++
++        if (!payment) return res.status(400).json({ message: "No payment found" });
++
++        const refundRes = await axios.post('https://api.paymongo.com/v1/refunds', {
++            data: { attributes: { amount: payment.amount * 100, payment_id: payment.transactionId || payment.paymentId, reason: 'others' } }
++        }, {
++            headers: { Authorization: `Basic ${Buffer.from(process.env.PAYMONGO_SECRET_KEY + ':').toString('base64')}` }
++        });
++
++        const refundRecord = await PaymentModel.create({
++            appointmentId: id, amount: -payment.amount, method: "Online", type: "Refund", status: "Completed", transactionId: refundRes.data.data.id
++        });
++
++        await AppointmentModel.findByIdAndUpdate(id, { $push: { payments: refundRecord._id } });
++        appointment.status = "Refunded";
++        await appointment.save();
++
++        res.status(200).json({ message: "Refunded", appointment });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
++};
++
+ export const completeAppointment = async (req: Request, res: Response) => {
+-  try {
+-    const { id } = req.params;
+-    const appointment = await AppointmentModel.findById(id);
+-    if (!appointment)
+-      return res.status(404).json({ message: "Appointment not found" });
+-
+-
+-    if (!["Approved", "Rescheduled"].includes(appointment.status))
+-      return res
+-        .status(400)
+-        .json({ message: "Only approved appointments can be completed" });
+-
+-    appointment.status = "Completed";
+-    await appointment.save();
+-
+-    res
+-      .status(200)
+-      .json({ message: "Appointment marked as completed", appointment });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++    try {
++        const { id } = req.params;
++        const appointment = await AppointmentModel.findById(id);
++        appointment.status = "Completed";
++        await appointment.save();
++        res.status(200).json({ appointment });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const getAppointments = async (req: Request, res: Response) => {
+-  try {
+-    const { status, date, clientId } = req.query;
+-    const filter: Record<string, any> = { isTemporary: false };
+-
+-    if (status) filter.status = status;
+-    if (date) filter.date = new Date(date as string);
+-    if (clientId) filter.clientId = clientId;
+-
+-    const appointments = await AppointmentModel.find(filter)
+-      .populate("clientId", "firstname lastname email phone")
+-      .populate({
+-        path: "services.serviceId",
+-        model: "Service",
+-        select: "name description price duration category imageUrl",
+-      })
+-      .populate({
+-        path: "employee",
+-        model: "Employee",
+-        select: "name imageUrl imagePublicId status schedule",
+-      })
+-      .populate("payments")
+-      .sort({ createdAt: -1 });
+-
+-    res.status(200).json({ count: appointments.length, appointments });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++    try {
++        const appointments = await AppointmentModel.find({ isTemporary: false }).populate("payments").sort({ createdAt: -1 });
++        res.status(200).json({ appointments });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const getAppointmentById = async (req: Request, res: Response) => {
+-  try {
+-    const { id } = req.params;
+-    const appointment = await AppointmentModel.findById(id)
+-      .populate("clientId", "firstname lastname email phone")
+-      .populate({
+-        path: "services.serviceId",
+-        model: "Service",
+-        select: "name description price duration category imageUrl",
+-      })
+-      .populate({
+-        path: "employee",
+-        model: "Employee",
+-        select: "name imageUrl imagePublicId status schedule",
+-      });
+-
+-    if (!appointment)
+-      return res.status(404).json({ message: "Appointment not found" });
+-
+-    res.status(200).json({ appointment });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++    try {
++        const appointment = await AppointmentModel.findById(req.params.id);
++        res.status(200).json({ appointment });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+ export const getClientAppointments = async (req: Request, res: Response) => {
+-  try {
+-    const { clientId } = req.params;
+-    const appointments = await AppointmentModel.find({
+-      clientId,
+-      isTemporary: false,
+-    })
+-      .populate({
+-        path: "services.serviceId",
+-        model: "Service",
+-        select: "name description price duration category imageUrl",
+-      })
+-      .populate({
+-        path: "employee",
+-        model: "Employee",
+-        select: "name imageUrl imagePublicId status schedule",
+-      })
+-      .populate("payments")
+-      .sort({ date: -1 });
+-
+-    if (!appointments.length)
+-      return res
+-        .status(404)
+-        .json({ message: "No appointments found for this client" });
+-
+-    res.status(200).json({ count: appointments.length, appointments });
+-  } catch (error: any) {
+-    res.status(500).json({ message: error.message });
+-  }
++    try {
++        const appointments = await AppointmentModel.find({ clientId: req.params.clientId, isTemporary: false }).populate("payments");
++        res.status(200).json({ appointments });
++    } catch (error: any) {
++        res.status(500).json({ message: error.message });
++    }
+ };
+ 
+-export const deleteTemporaryAppointment = async (
+-  req: Request,
+-  res: Response,
+-) => {
+-  try {
+-    const { id } = req.params;
+-    await AppointmentModel.findOneAndDelete({ _id: id, isTemporary: true });
+-    res.json({ message: "Temporary appointment deleted" });
+-  } catch (err: any) {
+-    res.status(500).json({ message: err.message });
+-  }
+-};
++export const deleteTemporaryAppointment = async (req: Request, res: Response) => {
++    try {
++        await AppointmentModel.findOneAndDelete({ _id: req.params.id, isTemporary: true });
++        res.json({ message: "Deleted" });
++    } catch (err: any) {
++        res.status(500).json({ message: err.message });
++    }
++};
+\ No newline at end of file
+Index: src/router/appointment.ts
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import express from \"express\";\nimport {\n\tcreateAppointment,\n\tgetAppointments,\n\tgetAppointmentById,\n\tgetClientAppointments,\n\tupdateAppointment,\n\tapproveAppointment,\n\tcancelAppointment,\n\trescheduleAppointment,\n\tcompleteAppointment,\n\tdeleteTemporaryAppointment,\n} from \"../controller/appointment\";\n\nexport default (router: express.Router) => {\n\trouter.post(\"/appointment\", createAppointment);\n\trouter.get(\"/appointment\", getAppointments);\n\trouter.get(\"/appointment/:id\", getAppointmentById);\n\trouter.get(\"/appointment/client/:clientId\", getClientAppointments);\n\trouter.patch(\"/appointment/:id\", updateAppointment);\n\trouter.patch(\"/appointment/:id/approve\", approveAppointment);\n\trouter.patch(\"/appointment/:id/cancel\", cancelAppointment);\n\trouter.patch(\"/appointment/:id/reschedule\", rescheduleAppointment);\n\trouter.patch(\"/appointment/:id/complete\", completeAppointment);\n\trouter.delete(\"/appointment/:id\", deleteTemporaryAppointment);\n}
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/router/appointment.ts b/src/router/appointment.ts
+--- a/src/router/appointment.ts	(revision 8b1b8ddd88d8b7acb635f728e208e5ac37ce8860)
++++ b/src/router/appointment.ts	(date 1775963261249)
+@@ -10,6 +10,7 @@
+ 	rescheduleAppointment,
+ 	completeAppointment,
+ 	deleteTemporaryAppointment,
++    refundAppointment,
+ } from "../controller/appointment";
+ 
+ export default (router: express.Router) => {
+@@ -23,4 +24,5 @@
+ 	router.patch("/appointment/:id/reschedule", rescheduleAppointment);
+ 	router.patch("/appointment/:id/complete", completeAppointment);
+ 	router.delete("/appointment/:id", deleteTemporaryAppointment);
++    router.post("/refund/:id", refundAppointment);
+ }
+\ No newline at end of file

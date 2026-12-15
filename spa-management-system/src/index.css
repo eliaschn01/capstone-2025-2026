@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+:root {
+    --app-bg: #ffffff;
+    --app-text: #0f172a;
+    --app-muted: #6b7280;
+    --fc-border: rgba(0, 0, 0, 0.06);
+}
+
+.dark {
+    --app-bg: #0b1220;
+    --app-text: #e6eef8;
+    --app-muted: #9ca3af;
+    --fc-border: rgba(255, 255, 255, 0.1);
+}
+
+html, body, #root { height: 100%; }
+
+body {
+    background-color: var(--app-bg);
+    color: var(--app-text);
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+/* --- Modern FullCalendar Customization --- */
+.fc {
+    --fc-border-color: var(--fc-border);
+    --fc-today-bg-color: rgba(34, 139, 230, 0.05);
+    --fc-page-bg-color: var(--app-bg);
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+/* Borders & Grid */
+.fc-theme-standard td, .fc-theme-standard th, .fc-scrollgrid {
+    border: 1px solid var(--fc-border) !important;
+}
+.fc-scrollgrid { border-radius: 8px; overflow: hidden; border: none !important; }
+
+/* Headers */
+.fc .fc-col-header-cell { background-color: rgba(0, 0, 0, 0.02); padding: 12px 0 !important; }
+.fc .fc-daygrid-day-number { font-size: 0.8rem; font-weight: 600; padding: 10px !important; color: var(--app-muted); text-decoration: none !important; }
+
+/* --- THE PILL FIX --- */
+
+/* Target every type of event container to force the "Pill" look */
+/* --- THE PILL FIX --- */
+
+/* Target the container but DO NOT set a background-color here */
+/* --- THE PILL FIX (One Line Version) --- */
+
+/* --- THE PILL FIX (Fixed Single Line) --- */
+
+/* --- THE PILL FIX (Fixed Single Line) --- */
+
+/* --- THE PILL FIX --- */
+
+.fc-daygrid-event, .fc-daygrid-dot-event, .fc-event {
+    border-radius: 4px !important;
+    margin: 1px 4px !important;
+    padding: 2px 8px !important;
+    border: none !important;
+    cursor: pointer !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+
+    /* Default: Side-by-side */
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    min-height: 22px !important;
+}
+
+/* Hide the dot */
+.fc-daygrid-event-dot, .fc-event-dot { display: none !important; }
+
+/* Content Layout */
+.fc-event-main, .fc-event-main-frame {
+    color: white !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    width: 100%;
+}
+
+.fc-event-time {
+    font-weight: 800;
+    margin-right: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.fc-event-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* --- HOVER STATE (The Fix) --- */
+
+.fc-daygrid-event:hover {
+    z-index: 999 !important;
+    transform: scale(1.02);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25) !important;
+
+    /* Switch to block on hover to allow the text to wrap downward */
+    display: block !important;
+    height: auto !important;
+}
+
+.fc-daygrid-event:hover .fc-event-main,
+.fc-daygrid-event:hover .fc-event-main-frame {
+    display: block !important; /* Stack time and title only on hover */
+}
+
+.fc-daygrid-event:hover .fc-event-title {
+    white-space: normal !important; /* Allow wrapping */
+    overflow: visible !important;
+    display: block !important;
+}
+
+/* --- Buttons --- */
+.fc .fc-button-primary {
+    background-color: transparent !important;
+    border: 1px solid var(--fc-border) !important;
+    color: var(--app-text) !important;
+    text-transform: capitalize !important;
+}
+.fc .fc-button-active {
+    background-color: #228be6 !important;
+    color: white !important;
+}

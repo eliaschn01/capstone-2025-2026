@@ -1,0 +1,36 @@
+Index: src/controller/emailVerification.ts
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import { Request, Response } from \"express\";\nimport crypto from \"crypto\";\nimport { ClientModel } from \"../schema/client\";\nimport { sendEmail,getSpaName } from \"../config/brevo\";\nimport { EmailVerification } from \"../templates/email/emailVerification\";\nimport jwt from \"jsonwebtoken\";\n/**\n * Resend verification email to user\n */\nexport const resendVerificationEmail = async (req: Request, res: Response) => {\n\tconst { email } = req.body;\n\n\tif (!email) return res.status(400).json({ message: \"Email is required\" });\n\n\tconst user = await ClientModel.findOne({ email });\n\tif (!user) return res.status(404).json({ message: \"User not found\" });\n\n\t// Generate verification token\n\tconst token = crypto.randomBytes(32).toString(\"hex\");\n\tconst expires = new Date();\n\texpires.setHours(expires.getHours() + 24); // token valid for 24h\n\n\tuser.verificationToken = token;\n\tuser.verificationExpires = expires;\n\tawait user.save();\n\n\t// Construct verification link\n\tconst verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${token}&email=${encodeURIComponent(email)}`;\n    const spaName = await getSpaName();\n\n\n\ttry {\n        await sendEmail(\n            email,\n            \"Verify Your Email\",\n            EmailVerification({ name: user.firstname, link: verificationUrl,spaName }),\n            user.firstname\n        );\n\n\t} catch (error) {\n\t\tconsole.error(error);\n\t\tres.status(500).json({ message: \"Failed to send verification email\" });\n\t}\n};\n\n/**\n * Verify user's email\n */\nexport const verifyEmail = async (req: Request, res: Response) => {\n    const { token } = req.params;\n\n    if (!token) return res.status(400).json({ message: \"Invalid request\" });\n\n    const user = await ClientModel.findOne({\n        verificationToken: token as string,\n        verificationExpires: { $gt: new Date() },\n    });\n\n    if (!user) return res.status(400).json({ message: \"Invalid or expired token\" });\n\n    user.verified = true;\n    user.verificationToken = undefined;\n    user.verificationExpires = undefined;\n\n    await user.save();\n\n    // Generate session token\n    const sessionToken = jwt.sign({ userId: user._id }, `${process.env.SECRET_KEY}`, { expiresIn: '3h' });\n\n    res.status(200).json({\n        message: \"Email verified successfully\",\n        token: sessionToken,\n        firstName: user.firstname,\n        lastName: user.lastname,\n        email: user.email,\n    });\n};
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/src/controller/emailVerification.ts b/src/controller/emailVerification.ts
+--- a/src/controller/emailVerification.ts	(revision 18c04983c2d112868254b5bc6bdae0ed7ae18a59)
++++ b/src/controller/emailVerification.ts	(date 1779017198098)
+@@ -29,18 +29,18 @@
+     const spaName = await getSpaName();
+ 
+ 
+-	try {
++    try {
+         await sendEmail(
+             email,
+             "Verify Your Email",
+-            EmailVerification({ name: user.firstname, link: verificationUrl,spaName }),
++            EmailVerification({ name: user.firstname, link: verificationUrl, spaName }),
+             user.firstname
+         );
+-
+-	} catch (error) {
+-		console.error(error);
+-		res.status(500).json({ message: "Failed to send verification email" });
+-	}
++        return res.json({ message: "Verification email sent" }); // ✅ add this
++    } catch (error) {
++        console.error(error);
++        return res.status(500).json({ message: "Failed to send verification email" });
++    }
+ };
+ 
+ /**
